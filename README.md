@@ -1,5 +1,7 @@
 # Ash Online
 
+**Live Web App:** [https://gabrieliusuosis.github.io/ash-online/](https://gabrieliusuosis.github.io/ash-online/)
+
 **Ash Online** is a browser-based compiler, interactive state-diagram visualizer, and step-by-step finite automata simulator for **[ash-lang](https://github.com/GabrieliusUosis/ash-lang)** — a declarative Domain-Specific Language (DSL) for defining Deterministic Finite Automata (`dfa`), Non-Deterministic Finite Automata (`nfa` with `\e` transitions), and Regular Expressions (`regex`).
 
 ---
