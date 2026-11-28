@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { AutomatonMachine } from '../compiler/AshAnalyzer';
 import { escapeAshSymbol } from '../compiler/AshLexer';
-import { generateAcceptedWords } from '../engine/AutomataAlgorithms';
+import { sampleAcceptedWords } from '../engine/AutomataAlgorithms';
 
 export interface FormalDrawerProps {
   machine: AutomatonMachine | null;
@@ -52,9 +52,9 @@ export const FormalDrawer: React.FC<FormalDrawerProps> = ({
     return m;
   }, [machine]);
 
-  const sampleWords = useMemo(() => {
-    if (!machine) return [];
-    return generateAcceptedWords(machine, 6, 10);
+  const wordSample = useMemo(() => {
+    if (!machine) return { isEmpty: true, words: [] as string[] };
+    return sampleAcceptedWords(machine, 6, 10);
   }, [machine]);
 
   const acceptSet = useMemo(() => new Set(machine?.accept ?? []), [machine]);
@@ -151,13 +151,14 @@ export const FormalDrawer: React.FC<FormalDrawerProps> = ({
                   </div>
                 </div>
 
-                {/* Shortlex Accepted Sample Words (click to load into simulator) */}
                 <div className="pt-1.5 border-t border-[#e5e7eb] flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-[#4b5563]">Accepted words:</span>
-                  {sampleWords.length === 0 ? (
+                  {wordSample.isEmpty ? (
                     <span className="font-mono text-[11px] text-[#6e7781]">none (L = ∅)</span>
+                  ) : wordSample.words.length === 0 ? (
+                    <span className="font-mono text-[11px] text-[#6e7781]">none within length 10</span>
                   ) : (
-                    sampleWords.map((w, i) => (
+                    wordSample.words.map((w, i) => (
                       <button
                         key={i}
                         type="button"

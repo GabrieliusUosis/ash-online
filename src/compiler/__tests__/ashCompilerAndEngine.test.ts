@@ -19,6 +19,7 @@ import {
   GRID_TILE_SIZE,
   minimizeDfa,
   runBatchSimulation,
+  sampleAcceptedWords,
 } from '../../engine/AutomataAlgorithms';
 
 function allBinaryWords(maxLen: number): string[] {
@@ -255,6 +256,38 @@ describe('AutomataAlgorithms: simulation, transformations, grid snapping, batch 
     expect(computeLineColumnOffset(sample, 1, 1)).toBe(0);
     expect(computeLineColumnOffset(sample, 2, 5)).toBe(12);
     expect(computeLineColumnOffset(sample, 99, 99)).toBe(sample.length);
+  });
+
+  it('distinguishes empty languages from long-witness non-empty languages', () => {
+    const emptyMachine = compileAshProgram(`
+      dfa UnreachableAccept {
+        states: q0, q_dead
+        alphabet: "0"
+        start: q0
+        accept: q_dead
+        transitions: {
+          q0 -> q0: "0"
+        }
+      }
+    `).machines[0];
+    expect(sampleAcceptedWords(emptyMachine)).toEqual({ isEmpty: true, words: [] });
+
+    const states = Array.from({ length: 13 }, (_, i) => `q${i}`).join(', ');
+    const transitions = Array.from({ length: 12 }, (_, i) => `q${i} -> q${i + 1}: "a"`).join('\n');
+    const longChain = compileAshProgram(`
+      dfa TwelveAs {
+        states: ${states}
+        alphabet: "a"
+        start: q0
+        accept: q12
+        transitions: {
+          ${transitions}
+        }
+      }
+    `).machines[0];
+    const sample = sampleAcceptedWords(longChain, 6, 10);
+    expect(sample.isEmpty).toBe(false);
+    expect(sample.words).toEqual(['a'.repeat(12)]);
   });
 
   it('tracks tape consumedIndex, grid layout snapping, batch runs, shortlex words, and TikZ/permalink codecs', () => {

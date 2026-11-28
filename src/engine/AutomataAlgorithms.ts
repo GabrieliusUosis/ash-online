@@ -339,20 +339,64 @@ export function runBatchSimulation(
   });
 }
 
-/**
- * Generates up to `maxCount` shortest accepted words in true shortlex order
- * using co-reachability pruning + BFS.
- */
-export function generateAcceptedWords(
+export interface AcceptedWordsSample {
+  readonly isEmpty: boolean;
+  readonly words: ReadonlyArray<string>;
+}
+
+function findShortestAcceptedWord(
+  machine: AutomatonMachine,
+  initSet: Set<string>,
+  acceptSet: Set<string>
+): string | null {
+  for (const s of initSet) {
+    if (acceptSet.has(s)) return '';
+  }
+
+  // BFS over individual states guarantees a shortest witness in O(|Q| + |E|).
+  const visited = new Set<string>(initSet);
+  const queue: { state: string; word: string }[] = Array.from(initSet).map((state) => ({
+    state,
+    word: '',
+  }));
+
+  while (queue.length > 0) {
+    const { state, word } = queue.shift()!;
+    for (const sym of machine.alphabet) {
+      const direct = new Set<string>();
+      for (const t of machine.transitions) {
+        if (!t.isEpsilon && t.symbol === sym && t.source === state) {
+          direct.add(t.target);
+        }
+      }
+      if (direct.size === 0) continue;
+      const reached = computeEpsilonClosure(machine, direct).closure;
+      const nextWord = word + sym;
+      for (const nextState of reached) {
+        if (acceptSet.has(nextState)) {
+          return nextWord;
+        }
+        if (!visited.has(nextState)) {
+          visited.add(nextState);
+          queue.push({ state: nextState, word: nextWord });
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+export function sampleAcceptedWords(
   machine: AutomatonMachine,
   maxCount = 6,
   maxLength = 10
-): string[] {
+): AcceptedWordsSample {
   const acceptSet = new Set(machine.accept);
-  const results: string[] = [];
-  if (acceptSet.size === 0) return results;
+  if (acceptSet.size === 0) {
+    return { isEmpty: true, words: [] };
+  }
 
-  // Compute co-reachable states (states that can reach at least one accept state)
   const reverseAdj = new Map<string, string[]>();
   for (const t of machine.transitions) {
     const list = reverseAdj.get(t.target) ?? [];
@@ -373,8 +417,11 @@ export function generateAcceptedWords(
 
   const initSet = computeEpsilonClosure(machine, [machine.start]).closure;
   const initLive = Array.from(initSet).some((s) => coReachable.has(s));
-  if (!initLive) return results;
+  if (!initLive) {
+    return { isEmpty: true, words: [] };
+  }
 
+  const results: string[] = [];
   const queue: { states: Set<string>; word: string }[] = [{ states: initSet, word: '' }];
   let explored = 0;
 
@@ -403,7 +450,23 @@ export function generateAcceptedWords(
     }
   }
 
-  return results;
+  // Fallback when all accepted words exceed maxLength or the shortlex budget.
+  if (results.length === 0) {
+    const witness = findShortestAcceptedWord(machine, initSet, acceptSet);
+    if (witness !== null) {
+      results.push(witness);
+    }
+  }
+
+  return { isEmpty: false, words: results };
+}
+
+export function generateAcceptedWords(
+  machine: AutomatonMachine,
+  maxCount = 6,
+  maxLength = 10
+): string[] {
+  return [...sampleAcceptedWords(machine, maxCount, maxLength).words];
 }
 
 export function evaluateStepVerdict(
