@@ -120,6 +120,8 @@ function compileRegexToCleanNfa(
     }
   };
 
+  const visitingRefs = new Set<string>();
+
   const build = (node: AstRegexExpr): ThompsonFragment => {
     switch (node.kind) {
       case 'Group':
@@ -154,7 +156,23 @@ function compileRegexToCleanNfa(
       case 'Identifier': {
         const referenced = regexEnv.get(node.name);
         if (referenced) {
-          return build(referenced);
+          if (visitingRefs.has(node.name)) {
+            diagnostics.push(
+              makeSemanticError(
+                node.token,
+                `Cyclic regex reference '${node.name}'.`,
+                name
+              )
+            );
+            hasError = true;
+            const s = alloc();
+            const f = alloc();
+            return { start: s, accept: f };
+          }
+          visitingRefs.add(node.name);
+          const frag = build(referenced);
+          visitingRefs.delete(node.name);
+          return frag;
         }
         const chars = Array.from(node.name);
         if (chars.length === 1) {
@@ -752,9 +770,8 @@ function analyzeRegexDeclaration(
     return null;
   }
   seenNames.add(decl.name);
-  regexEnv.set(decl.name, decl.expr);
 
-  return compileRegexToCleanNfa(
+  const compiled = compileRegexToCleanNfa(
     decl.name,
     decl.expr,
     decl.rawExpression,
@@ -767,6 +784,14 @@ function analyzeRegexDeclaration(
       endLine: decl.endLine,
     }
   );
+
+  // Register after compilation succeeds so self-references do not recurse
+  // and failed declarations cannot leak into later regexes.
+  if (compiled) {
+    regexEnv.set(decl.name, decl.expr);
+  }
+
+  return compiled;
 }
 
 /**

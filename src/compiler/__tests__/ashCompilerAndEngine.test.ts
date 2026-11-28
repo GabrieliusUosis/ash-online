@@ -230,6 +230,25 @@ describe('AutomataAlgorithms: simulation, transformations, grid snapping, batch 
     }
   });
 
+  it('handles self-named and invalid regex references without recursing', () => {
+    const singleCharSelf = compileAshProgram('regex a = a*');
+    expect(singleCharSelf.valid).toBe(true);
+    expect(singleCharSelf.machines[0].states).toHaveLength(1);
+    expect(buildSimulationTrace(singleCharSelf.machines[0], '').finalAccepted).toBe(true);
+    expect(buildSimulationTrace(singleCharSelf.machines[0], 'aaa').finalAccepted).toBe(true);
+
+    const selfRef = compileAshProgram('regex Loop = "0" | Loop');
+    expect(selfRef.valid).toBe(false);
+    expect(selfRef.diagnostics[0].message).toMatch(/Undefined regex identifier 'Loop'/);
+
+    const chainedInvalid = compileAshProgram(`
+      regex Broken = MissingAtom
+      regex UsesBroken = Broken "0"
+    `);
+    expect(chainedInvalid.valid).toBe(false);
+    expect(chainedInvalid.diagnostics).toHaveLength(2);
+  });
+
   it('tracks tape consumedIndex, grid layout snapping, batch runs, shortlex words, and TikZ/permalink codecs', () => {
     const compiled = compileAshProgram(demoAshRaw);
     const endsWith01 = compiled.machinesByName['EndsWith01'];
