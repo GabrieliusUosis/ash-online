@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import demoAshRaw from '../../presets/demo.ash?raw';
+import { computeLineColumnOffset } from '../../components/CodeEditor';
 import { tokenizeAsh } from '../AshLexer';
 import { parseAshSource } from '../AshParser';
 import { compileAshProgram, formatMachineToAsh } from '../AshAnalyzer';
@@ -247,6 +248,13 @@ describe('AutomataAlgorithms: simulation, transformations, grid snapping, batch 
     `);
     expect(chainedInvalid.valid).toBe(false);
     expect(chainedInvalid.diagnostics).toHaveLength(2);
+  });
+
+  it('computes clamped character offsets for editor line/column jumps', () => {
+    const sample = 'dfa M {\n    states: q0\n    start: q0\n}';
+    expect(computeLineColumnOffset(sample, 1, 1)).toBe(0);
+    expect(computeLineColumnOffset(sample, 2, 5)).toBe(12);
+    expect(computeLineColumnOffset(sample, 99, 99)).toBe(sample.length);
   });
 
   it('tracks tape consumedIndex, grid layout snapping, batch runs, shortlex words, and TikZ/permalink codecs', () => {

@@ -61,6 +61,20 @@ function getTokenClassName(token: Token): string {
   }
 }
 
+export function computeLineColumnOffset(text: string, line: number, column: number): number {
+  const splitLines = text.split('\n');
+  const targetLineIdx = Math.max(0, Math.min(line - 1, splitLines.length - 1));
+  let charOffset = 0;
+  for (let i = 0; i < targetLineIdx; i += 1) {
+    charOffset += splitLines[i].length + 1;
+  }
+  const colOffset = Math.max(
+    0,
+    Math.min(column - 1, splitLines[targetLineIdx]?.length ?? 0)
+  );
+  return charOffset + colOffset;
+}
+
 export const CodeEditor: React.FC<CodeEditorProps> = ({
   value,
   onChange,
@@ -74,6 +88,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
+  const lastHandledNonceRef = useRef<number | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
   const lineHeight = Math.round(fontSize * 1.62);
@@ -120,17 +135,12 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
   useEffect(() => {
     if (!focusLineRequest || !textareaRef.current) return;
+    if (lastHandledNonceRef.current === focusLineRequest.nonce) return;
+    lastHandledNonceRef.current = focusLineRequest.nonce;
+
     const ta = textareaRef.current;
-    const targetLineIdx = Math.max(0, Math.min(focusLineRequest.line - 1, lines.length - 1));
-    let charOffset = 0;
-    for (let i = 0; i < targetLineIdx; i += 1) {
-      charOffset += lines[i].length + 1;
-    }
-    const colOffset = Math.max(
-      0,
-      Math.min(focusLineRequest.column - 1, lines[targetLineIdx]?.length ?? 0)
-    );
-    const pos = charOffset + colOffset;
+    const pos = computeLineColumnOffset(ta.value, focusLineRequest.line, focusLineRequest.column);
+    const targetLineIdx = Math.max(0, focusLineRequest.line - 1);
     ta.focus();
     ta.setSelectionRange(pos, pos);
     const targetScrollTop = Math.max(0, targetLineIdx * lineHeight - lineHeight * 3);
@@ -138,7 +148,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     if (backdropRef.current) backdropRef.current.scrollTop = targetScrollTop;
     if (gutterRef.current) gutterRef.current.scrollTop = targetScrollTop;
     reportCursor(ta);
-  }, [focusLineRequest, lines, lineHeight]);
+  }, [focusLineRequest, lineHeight]);
 
   const handleScroll = (e: React.UIEvent<HTMLTextAreaElement>): void => {
     const { scrollTop, scrollLeft } = e.currentTarget;
