@@ -94,6 +94,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               View ash-lang on GitHub ↗
             </a>
           </div>
+
+          {/* Work-in-Progress Feedback Note Box */}
+          <div className="mt-4 p-3.5 rounded bg-[#fff7ed] border border-[#fdba74] text-xs text-[#7c2d12] leading-relaxed max-w-2xl">
+            <strong className="font-semibold text-[#9a3412]">Note — Work in Progress:</strong>{' '}
+            Ash Online and <code className="font-mono bg-[#ffedd5] px-1 rounded">ash-lang</code>{' '}
+            are under active development. If you run into any bugs, compiler issues, or unexpected
+            behaviour, please report them directly via email at{' '}
+            <a
+              href="mailto:gabrieliusuosis@proton.me"
+              className="font-mono font-semibold text-[#c2410c] underline hover:text-[#7c2d12]"
+            >
+              gabrieliusuosis@proton.me
+            </a>
+            .
+          </div>
         </section>
 
         {/* Two-Column Explanation: What is ash? / What does Ash Online provide? */}
